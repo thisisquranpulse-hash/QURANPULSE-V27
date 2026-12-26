@@ -1,0 +1,6 @@
+{
+  "name": "QuranPulse",
+  "description": "App Mengaji AI Pertama Malaysia — Al-Quran, Iqra 1-6 lengkap, waktu solat JAKIM, ibadah dan Ustaz AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
