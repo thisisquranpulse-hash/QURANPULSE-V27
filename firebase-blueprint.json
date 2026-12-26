@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private QuranPulse user profile, reading progress, Khatam target, and personal ibadah preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "prayerZone": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "JAKIM Malaysia prayer zone code (e.g. WPKL01)."
+        },
+        "appTheme": {
+          "type": "string",
+          "enum": ["dark", "sepia", "light"],
+          "description": "Selected visual theme."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total experience points earned."
+        },
+        "level": {
+          "type": "number",
+          "description": "Current user level."
+        },
+        "streak": {
+          "type": "number",
+          "description": "Consecutive active days streak."
+        },
+        "lastReadSurah": {
+          "type": "number",
+          "description": "Last read Surah number (0-114)."
+        },
+        "lastReadVerse": {
+          "type": "number",
+          "description": "Last read verse number (0-286)."
+        },
+        "khatamTargetDays": {
+          "type": "number",
+          "description": "Khatam planner target duration in days (1-730)."
+        },
+        "khatamPages": {
+          "type": "array",
+          "description": "Bounded list of Mushaf page numbers read (max 604)."
+        },
+        "masteredVocabIds": {
+          "type": "array",
+          "description": "Bounded list of mastered Fahami Solat vocabulary IDs (max 100)."
+        },
+        "iqraCompletedPages": {
+          "type": "array",
+          "description": "Bounded list of completed Iqra page keys (max 168)."
+        },
+        "menstruationPause": {
+          "type": "boolean",
+          "description": "Whether Mod Uzur / Haid pause is enabled."
+        },
+        "qadaFastingOwed": {
+          "type": "number",
+          "description": "Total Qada fasting days owed."
+        },
+        "qadaFastingDone": {
+          "type": "number",
+          "description": "Total Qada fasting days completed."
+        },
+        "tasbihTotal": {
+          "type": "number",
+          "description": "Cumulative dhikr count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "prayerZone",
+        "appTheme",
+        "xp",
+        "level",
+        "streak",
+        "lastReadSurah",
+        "lastReadVerse",
+        "khatamTargetDays",
+        "khatamPages",
+        "masteredVocabIds",
+        "iqraCompletedPages",
+        "menstruationPause",
+        "qadaFastingOwed",
+        "qadaFastingDone",
+        "tasbihTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TadabburEntryDoc": {
+      "title": "TadabburEntryDoc",
+      "description": "Private user Tadabbur journal reflection stored in a subcollection under the owner's user document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "verseRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "verseRef", "note", "createdAt", "updatedAt"]
+    },
+    "ChildProfileDoc": {
+      "title": "ChildProfileDoc",
+      "description": "Family Mode child Iqra profile stored under the parent's user document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "age": {
+          "type": "number"
+        },
+        "iqraBook": {
+          "type": "number"
+        },
+        "completedPages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "age", "iqraBook", "completedPages", "createdAt", "updatedAt"]
+    },
+    "PrayerLogDoc": {
+      "title": "PrayerLogDoc",
+      "description": "Daily 5-prayer completion log keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "subuh": { "type": "boolean" },
+        "zohor": { "type": "boolean" },
+        "asar": { "type": "boolean" },
+        "maghrib": { "type": "boolean" },
+        "isyak": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "subuh", "zohor", "asar", "maghrib", "isyak", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private root document for each authenticated user's QuranPulse progress and preferences."
+    },
+    "/users/{userId}/journal/{entryId}": {
+      "schema": { "$ref": "#/entities/TadabburEntryDoc" },
+      "description": "Private Tadabbur reflections owned by userId."
+    },
+    "/users/{userId}/children/{childId}": {
+      "schema": { "$ref": "#/entities/ChildProfileDoc" },
+      "description": "Family Mode child Iqra profiles owned by parent userId."
+    },
+    "/users/{userId}/prayerLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/PrayerLogDoc" },
+      "description": "Daily 5-prayer completion records owned by userId."
+    }
+  }
+}

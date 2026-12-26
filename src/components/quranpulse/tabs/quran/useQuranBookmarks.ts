@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useCallback } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { SURAH_LIST } from '@/lib/quran-data'
 import { useQuranPulseStore } from '@/stores/quranpulse-store'
 import type { VerseData } from './types'
@@ -11,7 +12,12 @@ interface UseQuranBookmarksParams {
 }
 
 export function useQuranBookmarks({ selectedSurah, verses }: UseQuranBookmarksParams) {
-  const store = useQuranPulseStore()
+  const store = useQuranPulseStore(
+    useShallow((s) => ({
+      addXp: s.addXp,
+      bookmarkedVerses: s.bookmarkedVerses,
+    }))
+  )
 
   // Khatam tracking
   const [khatamMarkedVerses, setKhatamMarkedVerses] = useState<Set<string>>(new Set())

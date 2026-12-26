@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import { motion } from 'framer-motion'
 import {
   Bookmark, ChevronLeft, ChevronRight, Mic, MicOff,
   BookMarked, Loader2, CheckCircle2, AlertCircle,
   Zap, Target, RefreshCw, Brain,
 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { SURAH_LIST, getSurahVerses, getSurahName } from '@/lib/quran-data'
 import { useQuranPulseStore } from '@/stores/quranpulse-store'
 
@@ -16,12 +18,27 @@ import { useQuranAudio } from './quran/useQuranAudio'
 import { useQuranBookmarks } from './quran/useQuranBookmarks'
 import { QuranHeader } from './quran/QuranHeader'
 import { QuranSurahList } from './quran/QuranSurahList'
-import { QuranVerseView } from './quran/QuranVerseView'
 import { QuranSearchResults } from './quran/QuranSearchResults'
 import {
   HAFAZAN_LEVEL_COLORS,
   type ReadingMode, type HafazanPhase, type VerseData, type ReciteResult,
 } from './quran/types'
+
+const QuranSubViewFallback = () => (
+  <div className="flex items-center justify-center py-12" role="status" aria-live="polite">
+    <Loader2 className="h-6 w-6 animate-spin text-[var(--qp-accent)]" />
+  </div>
+)
+
+const QuranVerseView = dynamic(
+  () => import('./quran/QuranVerseView').then((m) => ({ default: m.QuranVerseView })),
+  { loading: QuranSubViewFallback }
+)
+
+const FahamiSolatView = dynamic(
+  () => import('./quran/FahamiSolatView').then((m) => ({ default: m.FahamiSolatView })),
+  { loading: QuranSubViewFallback }
+)
 
 // ─── Main Component ───────────────────────────────────────────
 export function QuranTab() {
@@ -75,7 +92,41 @@ export function QuranTab() {
   const ayahRefs = useRef<Record<number, HTMLDivElement | null>>({})
   const readerScrollRef = useRef<HTMLDivElement>(null)
 
-  const store = useQuranPulseStore()
+  const store = useQuranPulseStore(
+    useShallow((s) => ({
+      quranInitialMode: s.quranInitialMode,
+      setQuranInitialMode: s.setQuranInitialMode,
+      setLastRead: s.setLastRead,
+      addXp: s.addXp,
+      updateHafazanVerse: s.updateHafazanVerse,
+      isSurahBookmarked: s.isSurahBookmarked,
+      toggleSurahBookmark: s.toggleSurahBookmark,
+      bookmarkedVerses: s.bookmarkedVerses,
+      toggleVerseBookmark: s.toggleVerseBookmark,
+      getWeakVerses: s.getWeakVerses,
+      getDailyReviewVerses: s.getDailyReviewVerses,
+      hafazanProgress: s.hafazanProgress,
+      getHafazanVerse: s.getHafazanVerse,
+      streak: s.streak,
+    }))
+  )
+  const { quranInitialMode, setQuranInitialMode } = store
+
+  // Sync direct sub-mode jumps from Home / Iqra / Ibadah
+  useEffect(() => {
+    if (!quranInitialMode) return
+    const timer = setTimeout(() => {
+      setReadingMode(quranInitialMode)
+      if (quranInitialMode === 'juz') {
+        setSelectedJuz(30)
+      }
+      if (quranInitialMode !== 'surah') {
+        setView('list')
+      }
+      setQuranInitialMode(null)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [quranInitialMode, setQuranInitialMode])
 
   // ─── Hooks ──────────────────────────────────────────────────
   const search = useQuranSearch()
@@ -319,23 +370,24 @@ export function QuranTab() {
             <div className="text-sm font-semibold" style={{ color: '#ffffff' }}>Juz {selectedJuz}</div>
             <div className="w-16" />
           </div>
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {juzSurahs.map(surah => (
-              <div
+              <button
+                type="button"
                 key={surah.id}
-                className="flex items-center justify-between rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
-                style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
+                className="flex w-full items-center justify-between rounded-xl p-3 text-left min-h-[56px] active:scale-[0.98] transition-transform"
+                style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
                 onClick={() => { setSelectedSurah(surah.id); setReadingMode('surah'); setView('reader'); store.setLastRead(surah.id, 1) }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold" style={{ background: 'rgba(74,74,166,0.15)', color: '#4a4aa6' }}>{surah.id}</div>
+                  <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold tabular-nums" style={{ background: 'var(--qp-accent-soft)', color: 'var(--qp-accent)' }}>{surah.id}</div>
                   <div>
-                    <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah.nameMs}</div>
-                    <span className="text-xs" style={{ color: 'rgba(204,204,204,0.4)' }}>{surah.versesCount} ayat</span>
+                    <div className="text-sm font-medium" style={{ color: 'var(--qp-ink)' }}>{surah.nameMs}</div>
+                    <span className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>{surah.versesCount} ayat</span>
                   </div>
                 </div>
-                <span className="text-lg font-arabic" style={{ color: 'rgba(204,204,204,0.6)' }}>{surah.name}</span>
-              </div>
+                <span className="text-lg font-arabic" style={{ color: 'var(--qp-ink-secondary)' }}>{surah.name}</span>
+              </button>
             ))}
           </div>
         </>
@@ -343,35 +395,33 @@ export function QuranTab() {
     }
 
     return (
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
         {Array.from({ length: 30 }, (_, i) => i + 1).map(juz => {
           const surahs = SURAH_LIST.filter(s => s.juz.includes(juz))
           const totalVerses = surahs.reduce((a, s) => a + s.versesCount, 0)
           const progress = bookmarksWithVerses.getJuzProgress(juz)
           return (
-            <motion.div
+            <button
+              type="button"
               key={juz}
-              className="rounded-xl p-3 cursor-pointer active:scale-[0.97] transition-transform"
-              style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: juz * 0.02 }}
+              className="rounded-xl p-3 text-left min-h-[96px] active:scale-[0.97] transition-transform"
+              style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
               onClick={() => { setSelectedJuz(juz); store.addXp(3) }}
             >
               <div className="flex items-center gap-2 mb-2">
-                <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs font-bold" style={{ background: 'rgba(212,175,55,0.15)', color: '#d4af37' }}>{juz}</div>
+                <div className="h-7 w-7 rounded-lg flex items-center justify-center text-xs font-bold tabular-nums" style={{ background: 'var(--qp-gold-soft)', color: 'var(--qp-gold)' }}>{juz}</div>
                 <div>
-                  <div className="text-xs font-semibold" style={{ color: '#ffffff' }}>Juz {juz}</div>
-                  <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>{totalVerses} ayat</div>
+                  <div className="text-xs font-semibold" style={{ color: 'var(--qp-ink)' }}>Juz {juz}</div>
+                  <div className="text-xs tabular-nums" style={{ color: 'var(--qp-ink-muted)' }}>{totalVerses} ayat</div>
                 </div>
               </div>
-              <div className="text-[10px] line-clamp-1" style={{ color: 'rgba(204,204,204,0.5)' }}>
+              <div className="text-xs line-clamp-1" style={{ color: 'var(--qp-ink-secondary)' }}>
                 {surahs.slice(0, 3).map(s => s.nameMs).join(' · ')}
               </div>
-              <div className="h-1 rounded-full mt-2 overflow-hidden" style={{ background: 'rgba(74,74,166,0.15)' }}>
-                <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, background: 'linear-gradient(90deg, #4a4aa6, #d4af37)' }} />
+              <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: 'var(--qp-accent-soft)' }}>
+                <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, background: 'linear-gradient(90deg, var(--qp-accent), var(--qp-gold))' }} />
               </div>
-            </motion.div>
+            </button>
           )
         })}
       </div>
@@ -398,19 +448,27 @@ export function QuranTab() {
               {bookmarkedSurahs.map(surah => (
                 <div
                   key={surah.id}
-                  className="flex items-center justify-between rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
-                  style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
-                  onClick={() => { setSelectedSurah(surah.id); setReadingMode('surah'); setView('reader') }}
+                  className="flex items-center justify-between rounded-xl px-2 py-1"
+                  style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold" style={{ background: 'rgba(212,175,55,0.15)', color: '#d4af37' }}>{surah.id}</div>
+                  <button
+                    type="button"
+                    className="flex flex-1 items-center gap-3 p-2 text-left min-h-[48px]"
+                    onClick={() => { setSelectedSurah(surah.id); setReadingMode('surah'); setView('reader') }}
+                  >
+                    <div className="h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold tabular-nums" style={{ background: 'var(--qp-gold-soft)', color: 'var(--qp-gold)' }}>{surah.id}</div>
                     <div>
-                      <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah.nameMs}</div>
-                      <span className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>{surah.versesCount} ayat</span>
+                      <div className="text-sm font-medium" style={{ color: 'var(--qp-ink)' }}>{surah.nameMs}</div>
+                      <span className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>{surah.versesCount} ayat</span>
                     </div>
-                  </div>
-                  <button onClick={(e) => { e.stopPropagation(); store.toggleSurahBookmark(surah.id) }}>
-                    <Bookmark className="h-4 w-4" style={{ color: '#d4af37' }} fill="#d4af37" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Buang tanda ${surah.nameMs}`}
+                    className="qp-touch-target rounded-lg"
+                    onClick={() => store.toggleSurahBookmark(surah.id)}
+                  >
+                    <Bookmark className="h-4 w-4" style={{ color: 'var(--qp-gold)' }} fill="currentColor" />
                   </button>
                 </div>
               ))}
@@ -419,12 +477,12 @@ export function QuranTab() {
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold mb-2 flex items-center gap-1.5" style={{ color: '#4a4aa6' }}>
+          <h3 className="text-xs font-semibold mb-2 flex items-center gap-1.5" style={{ color: 'var(--qp-accent)' }}>
             <Bookmark className="h-3.5 w-3.5" /> Ayat Ditanda ({bookmarkedVersesList.length})
           </h3>
           {bookmarkedVersesList.length === 0 ? (
-            <div className="rounded-xl p-4 text-center" style={{ background: 'rgba(42,42,106,0.3)' }}>
-              <p className="text-xs" style={{ color: 'rgba(204,204,204,0.4)' }}>Belum ada ayat ditanda</p>
+            <div className="rounded-xl p-4 text-center" style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}>
+              <p className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>Belum ada ayat ditanda</p>
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -433,16 +491,24 @@ export function QuranTab() {
                 return (
                   <div
                     key={i}
-                    className="flex items-center justify-between rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
-                    style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
-                    onClick={() => { setSelectedSurah(bv.surahId); setReadingMode('surah'); setView('reader') }}
+                    className="flex items-center justify-between rounded-xl px-2 py-1"
+                    style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
                   >
-                    <div>
-                      <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah?.nameMs} : {bv.verseNumber}</div>
-                      <span className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>Ayat {bv.verseNumber}</span>
-                    </div>
-                    <button onClick={(e) => { e.stopPropagation(); store.toggleVerseBookmark(bv.surahId, bv.verseNumber) }}>
-                      <Bookmark className="h-4 w-4" style={{ color: '#4a4aa6' }} fill="#4a4aa6" />
+                    <button
+                      type="button"
+                      className="flex-1 p-2 text-left min-h-[48px]"
+                      onClick={() => { setSelectedSurah(bv.surahId); setReadingMode('surah'); setView('reader') }}
+                    >
+                      <div className="text-sm font-medium" style={{ color: 'var(--qp-ink)' }}>{surah?.nameMs} : {bv.verseNumber}</div>
+                      <span className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>Ayat {bv.verseNumber}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Buang tanda ${surah?.nameMs} ayat ${bv.verseNumber}`}
+                      className="qp-touch-target rounded-lg"
+                      onClick={() => store.toggleVerseBookmark(bv.surahId, bv.verseNumber)}
+                    >
+                      <Bookmark className="h-4 w-4" style={{ color: 'var(--qp-accent)' }} fill="currentColor" />
                     </button>
                   </div>
                 )
@@ -642,17 +708,18 @@ export function QuranTab() {
         )}
 
         <h3 className="text-xs font-semibold mb-2" style={{ color: '#4a4aa6' }}>Surah Pendek untuk Hafazan</h3>
-        <div className="space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {hafazanSurahs.map(surah => {
             const surahProgress = store.hafazanProgress.filter(p => p.surahId === surah.id)
             const mastered = surahProgress.filter(p => p.level === 'mastered').length
             const progressPct = surah.versesCount > 0 ? Math.round((mastered / surah.versesCount) * 100) : 0
 
             return (
-              <div
+              <button
+                type="button"
                 key={surah.id}
-                className="flex items-center justify-between rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
-                style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
+                className="flex w-full items-center justify-between rounded-xl p-3 text-left min-h-[56px] active:scale-[0.98] transition-transform"
+                style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
                 onClick={() => {
                   setSelectedSurah(surah.id)
                   setHafazanPhase('practice')
@@ -661,21 +728,21 @@ export function QuranTab() {
                 }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold" style={{ background: progressPct >= 100 ? 'rgba(74,255,122,0.15)' : 'rgba(74,74,166,0.15)', color: progressPct >= 100 ? '#4aff7a' : '#4a4aa6' }}>
+                  <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold tabular-nums" style={{ background: progressPct >= 100 ? 'var(--qp-emerald-soft)' : 'var(--qp-accent-soft)', color: progressPct >= 100 ? 'var(--qp-emerald)' : 'var(--qp-accent)' }}>
                     {surah.id}
                   </div>
                   <div>
-                    <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah.nameMs}</div>
-                    <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>{surah.versesCount} ayat · {mastered}/{surah.versesCount} kuasai</div>
+                    <div className="text-sm font-medium" style={{ color: 'var(--qp-ink)' }}>{surah.nameMs}</div>
+                    <div className="text-xs tabular-nums" style={{ color: 'var(--qp-ink-muted)' }}>{surah.versesCount} ayat · {mastered}/{surah.versesCount} kuasai</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-12 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(74,74,166,0.15)' }}>
-                    <div className="h-full rounded-full" style={{ width: `${progressPct}%`, background: progressPct >= 100 ? '#4aff7a' : 'linear-gradient(90deg, #4a4aa6, #d4af37)' }} />
+                  <div className="w-12 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--qp-accent-soft)' }}>
+                    <div className="h-full rounded-full" style={{ width: `${progressPct}%`, background: progressPct >= 100 ? 'var(--qp-emerald)' : 'linear-gradient(90deg, var(--qp-accent), var(--qp-gold))' }} />
                   </div>
-                  <span className="text-lg font-arabic" style={{ color: 'rgba(204,204,204,0.6)' }}>{surah.name}</span>
+                  <span className="text-lg font-arabic" style={{ color: 'var(--qp-ink-secondary)' }}>{surah.name}</span>
                 </div>
-              </div>
+              </button>
             )
           })}
         </div>
@@ -889,12 +956,13 @@ export function QuranTab() {
         </div>
 
         <h3 className="text-xs font-semibold mb-2" style={{ color: '#4a4aa6' }}>Pilih Surah untuk Baca</h3>
-        <div className="space-y-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {SURAH_LIST.filter(s => s.versesCount <= 30).slice(0, 20).map(surah => (
-            <div
+            <button
+              type="button"
               key={surah.id}
-              className="flex items-center justify-between rounded-xl p-3 cursor-pointer active:scale-[0.98] transition-transform"
-              style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.08)' }}
+              className="flex w-full items-center justify-between rounded-xl p-3 text-left min-h-[56px] active:scale-[0.98] transition-transform"
+              style={{ background: 'var(--qp-surface)', border: '1px solid var(--qp-border)' }}
               onClick={() => {
                 setSelectedSurah(surah.id)
                 setView('reader')
@@ -903,14 +971,14 @@ export function QuranTab() {
               }}
             >
               <div className="flex items-center gap-3">
-                <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold" style={{ background: 'rgba(74,74,166,0.15)', color: '#4a4aa6' }}>{surah.id}</div>
+                <div className="h-9 w-9 flex items-center justify-center rounded-lg text-xs font-bold tabular-nums" style={{ background: 'var(--qp-accent-soft)', color: 'var(--qp-accent)' }}>{surah.id}</div>
                 <div>
-                  <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah.nameMs}</div>
-                  <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>{surah.versesCount} ayat</div>
+                  <div className="text-sm font-medium" style={{ color: 'var(--qp-ink)' }}>{surah.nameMs}</div>
+                  <div className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>{surah.versesCount} ayat</div>
                 </div>
               </div>
-              <span className="text-lg font-arabic" style={{ color: 'rgba(204,204,204,0.6)' }}>{surah.name}</span>
-            </div>
+              <span className="text-lg font-arabic" style={{ color: 'var(--qp-ink-secondary)' }}>{surah.name}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -919,7 +987,7 @@ export function QuranTab() {
 
   // ─── Main Render ────────────────────────────────────────────
   return (
-    <div className="flex flex-1 flex-col overflow-hidden px-4 pt-2">
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-hidden px-4 pt-2 md:px-6 lg:px-8">
       <QuranHeader
         readingMode={readingMode}
         setReadingMode={setReadingMode}
@@ -1013,6 +1081,7 @@ export function QuranTab() {
         {readingMode === 'bookmarks' && renderBookmarksView()}
         {readingMode === 'hafazan' && renderHafazanView()}
         {readingMode === 'recite' && renderReciteView()}
+        {readingMode === 'vocab' && <FahamiSolatView />}
 
         {readingMode === 'mushaf' && (
           <div className="flex flex-col items-center">

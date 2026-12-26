@@ -1,5 +1,7 @@
 'use client'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+import dynamic from 'next/dynamic'
+import { useShallow } from 'zustand/react/shallow'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   GraduationCap, BookOpen, Brain, Target, MessageCircle, Mic, X, Send,
@@ -17,22 +19,32 @@ import {
   HARAKAT_DATA, TANWIN_MAD_DATA, MAD_DETAIL,
 } from './iqra/types'
 import { IqraBookNavigator } from './iqra/IqraBookNavigator'
-import { IqraTajwidExplorer } from './iqra/IqraTajwidExplorer'
-// IqraRecitationPractice replaced by inline SebutView with real ASR
-import { IqraWritingPractice } from './iqra/IqraWritingPractice'
-import { IqraQalqalahPractice } from './iqra/IqraQalqalahPractice'
-import { IqraSpeedReading } from './iqra/IqraSpeedReading'
-import { IqraIkhfaIqlabPractice } from './iqra/IqraIkhfaIqlabPractice'
-import { IqraLamJalalahPractice } from './iqra/IqraLamJalalahPractice'
-import IqraMakhrajDiagram from './iqra/IqraMakhrajDiagram'
-import { IqraConnectedForms } from './iqra/IqraConnectedForms'
-import { IqraTafsirHuruf } from './iqra/IqraTafsirHuruf'
-import { IqraTajwidReadingView } from './iqra/IqraTajwidReadingView'
-import { IqraWeakAreaDashboard } from './iqra/IqraWeakAreaDashboard'
-import { IqraGeniusView } from './iqra/IqraGeniusView'
-import { IqraStrokeAnimation } from './iqra/IqraStrokeAnimation'
 import { IQRA_PAGE_CONTENT } from './iqra/iqra-pages'
 import { resolveHijaiyahAudioUrl } from '@/lib/hijaiyah-audio'
+
+function IqraSubLoading() {
+  return (
+    <div className="p-4 space-y-3" aria-busy="true">
+      <div className="qp-skeleton h-28 w-full rounded-2xl" />
+      <div className="qp-skeleton h-24 w-full rounded-2xl" />
+    </div>
+  )
+}
+
+const IqraTajwidExplorer = dynamic(() => import('./iqra/IqraTajwidExplorer').then((m) => m.IqraTajwidExplorer), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraWritingPractice = dynamic(() => import('./iqra/IqraWritingPractice').then((m) => m.IqraWritingPractice), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraQalqalahPractice = dynamic(() => import('./iqra/IqraQalqalahPractice').then((m) => m.IqraQalqalahPractice), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraSpeedReading = dynamic(() => import('./iqra/IqraSpeedReading').then((m) => m.IqraSpeedReading), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraIkhfaIqlabPractice = dynamic(() => import('./iqra/IqraIkhfaIqlabPractice').then((m) => m.IqraIkhfaIqlabPractice), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraLamJalalahPractice = dynamic(() => import('./iqra/IqraLamJalalahPractice').then((m) => m.IqraLamJalalahPractice), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraMakhrajDiagram = dynamic(() => import('./iqra/IqraMakhrajDiagram'), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraConnectedForms = dynamic(() => import('./iqra/IqraConnectedForms').then((m) => m.IqraConnectedForms), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraTafsirHuruf = dynamic(() => import('./iqra/IqraTafsirHuruf').then((m) => m.IqraTafsirHuruf), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraTajwidReadingView = dynamic(() => import('./iqra/IqraTajwidReadingView').then((m) => m.IqraTajwidReadingView), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraWeakAreaDashboard = dynamic(() => import('./iqra/IqraWeakAreaDashboard').then((m) => m.IqraWeakAreaDashboard), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraGeniusView = dynamic(() => import('./iqra/IqraGeniusView').then((m) => m.IqraGeniusView), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraStrokeAnimation = dynamic(() => import('./iqra/IqraStrokeAnimation').then((m) => m.IqraStrokeAnimation), { ssr: false, loading: () => <IqraSubLoading /> })
+const IqraFamilyPanel = dynamic(() => import('./iqra/IqraFamilyPanel').then((m) => m.IqraFamilyPanel), { ssr: false })
 
 // ============ Main Component ============
 export function IqraTab() {
@@ -41,7 +53,26 @@ export function IqraTab() {
     iqraCompletedPages, markIqraPageComplete,
     iqraTajwidMastered, toggleTajwidRuleMastered,
     iqraHafazanProgress, updateIqraHafazanProgress,
-  } = useQuranPulseStore()
+    activeChildId, markChildIqraPage,
+  } = useQuranPulseStore(
+    useShallow((s) => ({
+      iqraBook: s.iqraBook,
+      iqraPage: s.iqraPage,
+      setIqraBook: s.setIqraBook,
+      setIqraPage: s.setIqraPage,
+      xp: s.xp,
+      streak: s.streak,
+      addXp: s.addXp,
+      iqraCompletedPages: s.iqraCompletedPages,
+      markIqraPageComplete: s.markIqraPageComplete,
+      iqraTajwidMastered: s.iqraTajwidMastered,
+      toggleTajwidRuleMastered: s.toggleTajwidRuleMastered,
+      iqraHafazanProgress: s.iqraHafazanProgress,
+      updateIqraHafazanProgress: s.updateIqraHafazanProgress,
+      activeChildId: s.activeChildId,
+      markChildIqraPage: s.markChildIqraPage,
+    }))
+  )
   const [subTab, setSubTab] = useState<IqraSubTab>('belajar')
   // Derive Sets from store arrays for local usage (wrapped in useMemo to avoid recreating on every render)
   const completedPages = useMemo(() => new Set(iqraCompletedPages), [iqraCompletedPages])
@@ -63,7 +94,6 @@ export function IqraTab() {
   const [aiLoading, setAiLoading] = useState(false)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
-  const [earnedBadges, setEarnedBadges] = useState<string[]>([])
   const [challengeXp, setChallengeXp] = useState(0)
   const [writingLetter, setWritingLetter] = useState(0)
   const [writingFeedback, setWritingFeedback] = useState<string | null>(null)
@@ -124,15 +154,37 @@ export function IqraTab() {
     streak,
   }
 
+  const earnedBadges = useMemo(
+    () =>
+      BADGES.filter((b) =>
+        b.condition({
+          completedLetters: badgeCtx.completedLetters,
+          harakaatMastered: badgeCtx.harakaatMastered,
+          tajwidRules: badgeCtx.tajwidRules,
+          surahsHafaz: badgeCtx.surahsHafaz,
+          booksCompleted: badgeCtx.booksCompleted,
+          streak: badgeCtx.streak,
+        })
+      ).map((b) => b.id),
+    [
+      badgeCtx.completedLetters,
+      badgeCtx.harakaatMastered,
+      badgeCtx.tajwidRules,
+      badgeCtx.surahsHafaz,
+      badgeCtx.booksCompleted,
+      badgeCtx.streak,
+    ]
+  )
+
+  const prevEarnedBadgesRef = useRef<string[]>(earnedBadges)
   useEffect(() => {
-    const earned = BADGES.filter(b => b.condition(badgeCtx)).map(b => b.id)
-    setEarnedBadges(prev => {
-      const newBadges = earned.filter(b => !prev.includes(b))
-      if (newBadges.length > 0) newBadges.forEach(() => addXp(50))
-      return earned
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [badgeCtx.completedLetters, badgeCtx.harakaatMastered, badgeCtx.tajwidRules, badgeCtx.surahsHafaz, badgeCtx.booksCompleted, badgeCtx.streak])
+    const prev = prevEarnedBadgesRef.current
+    const newBadges = earnedBadges.filter((b) => !prev.includes(b))
+    prevEarnedBadgesRef.current = earnedBadges
+    if (newBadges.length > 0) {
+      addXp(newBadges.length * 50)
+    }
+  }, [earnedBadges, addXp])
 
   // Learning path progress
   const pathProgress = [
@@ -240,8 +292,11 @@ export function IqraTab() {
 
   const markComplete = useCallback(() => {
     markIqraPageComplete(pageKey)
+    if (activeChildId) {
+      markChildIqraPage(activeChildId, pageKey, iqraBook)
+    }
     addXp(25)
-  }, [pageKey, markIqraPageComplete, addXp])
+  }, [pageKey, markIqraPageComplete, activeChildId, markChildIqraPage, iqraBook, addXp])
 
   const sendAI = useCallback(async () => {
     if (!aiInput.trim() || aiLoading) return
@@ -425,6 +480,7 @@ export function IqraTab() {
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.15 }}
         >
+          <IqraFamilyPanel />
           {subTab === 'belajar' && <BelajarView />}
           {subTab === 'latihan' && <LatihanView />}
           {subTab === 'tajwid' && <TajwidExplorerView />}

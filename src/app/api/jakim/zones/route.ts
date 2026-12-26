@@ -18,12 +18,19 @@ export async function GET() {
       return acc
     }, {})
 
-    return NextResponse.json({
-      success: true,
-      total: zones.length,
-      data: zones,
-      groupedByState,
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        total: zones.length,
+        data: zones,
+        groupedByState,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=86400, s-maxage=604800',
+        },
+      }
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to fetch zones'
     return NextResponse.json(

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { SURAH_LIST } from '@/lib/quran-data'
+import { useShallow } from 'zustand/react/shallow'
 import { useQuranPulseStore } from '@/stores/quranpulse-store'
 import { getAbsoluteAyahNumber, type Reciter, type RepeatMode, type VerseData } from './types'
 
@@ -18,7 +19,12 @@ export function useQuranAudio({
   verses,
   ayahRefs,
 }: UseQuranAudioParams) {
-  const store = useQuranPulseStore()
+  const { setLastRead, addXp } = useQuranPulseStore(
+    useShallow((s) => ({
+      setLastRead: s.setLastRead,
+      addXp: s.addXp,
+    }))
+  )
 
   // Audio state
   const [isPlaying, setIsPlaying] = useState(false)
@@ -106,7 +112,7 @@ export function useQuranAudio({
       } else if (repeatMode === 'continuous') {
         if (surahId < 114) {
           setSelectedSurah(surahId + 1)
-          store.setLastRead(surahId + 1, 1)
+          setLastRead(surahId + 1, 1)
           setCurrentPlayingAyah(1)
         } else {
           setIsPlaying(false)
@@ -127,7 +133,7 @@ export function useQuranAudio({
 
     // Start loading
     audio.load()
-  }, [reciter, playbackSpeed, repeatMode, abRepeatEnd, abRepeatStart, setSelectedSurah, store])
+  }, [reciter, playbackSpeed, repeatMode, abRepeatEnd, abRepeatStart, setSelectedSurah, setLastRead])
 
   const togglePlay = useCallback((ayah?: number) => {
     if (isPlaying) {
@@ -148,9 +154,9 @@ export function useQuranAudio({
       setIsPlaying(true)
       setCurrentPlayingAyah(startAyah)
       setAudioError(null)
-      store.addXp(2)
+      addXp(2)
     }
-  }, [isPlaying, store])
+  }, [isPlaying, addXp])
 
   const nextAyah = useCallback(() => {
     if (!currentPlayingAyah) return

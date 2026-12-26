@@ -1,5 +1,5 @@
 'use client'
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   type LetterFilter,
   type BadgeCtx,
@@ -26,7 +26,6 @@ export function useIqraProgress({ iqraBook, iqraPage, streak, xp, addXp }: UseIq
   const [tajwidMastered, setTajwidMastered] = useState<Set<string>>(new Set())
   const [letterFilter, setLetterFilter] = useState<LetterFilter>('all')
   const [learningMode, setLearningMode] = useState<'kids' | 'adult'>('kids')
-  const [earnedBadges, setEarnedBadges] = useState<string[]>([])
   const [challengeXp, setChallengeXp] = useState(0)
   const [writingLetter, setWritingLetter] = useState(0)
   const [writingFeedback, setWritingFeedback] = useState<string | null>(null)
@@ -71,18 +70,37 @@ export function useIqraProgress({ iqraBook, iqraPage, streak, xp, addXp }: UseIq
     streak,
   }
 
+  const earnedBadges = useMemo(
+    () =>
+      BADGES.filter((b) =>
+        b.condition({
+          completedLetters: badgeCtx.completedLetters,
+          harakaatMastered: badgeCtx.harakaatMastered,
+          tajwidRules: badgeCtx.tajwidRules,
+          surahsHafaz: badgeCtx.surahsHafaz,
+          booksCompleted: badgeCtx.booksCompleted,
+          streak: badgeCtx.streak,
+        })
+      ).map((b) => b.id),
+    [
+      badgeCtx.completedLetters,
+      badgeCtx.harakaatMastered,
+      badgeCtx.tajwidRules,
+      badgeCtx.surahsHafaz,
+      badgeCtx.booksCompleted,
+      badgeCtx.streak,
+    ]
+  )
+
+  const prevEarnedBadgesRef = useRef<string[]>(earnedBadges)
   useEffect(() => {
-    const earned = BADGES.filter(b => b.condition(badgeCtx)).map(b => b.id)
-    const timer = setTimeout(() => {
-      setEarnedBadges(prev => {
-        const newBadges = earned.filter(b => !prev.includes(b))
-        if (newBadges.length > 0) newBadges.forEach(() => addXp(50))
-        return earned
-      })
-    }, 0)
-    return () => clearTimeout(timer)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [badgeCtx.completedLetters, badgeCtx.harakaatMastered, badgeCtx.tajwidRules, badgeCtx.surahsHafaz, badgeCtx.booksCompleted, badgeCtx.streak])
+    const prev = prevEarnedBadgesRef.current
+    const newBadges = earnedBadges.filter((b) => !prev.includes(b))
+    prevEarnedBadgesRef.current = earnedBadges
+    if (newBadges.length > 0) {
+      addXp(newBadges.length * 50)
+    }
+  }, [earnedBadges, addXp])
 
   // Learning path progress
   const pathProgress = [

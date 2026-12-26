@@ -2,7 +2,7 @@ import type { HafazanLevel } from '@/stores/quranpulse-store'
 import { SURAH_LIST } from '@/lib/quran-data'
 
 // ─── Types ────────────────────────────────────────────────────
-export type ReadingMode = 'surah' | 'mushaf' | 'juz' | 'bookmarks' | 'hafazan' | 'recite'
+export type ReadingMode = 'surah' | 'mushaf' | 'juz' | 'bookmarks' | 'hafazan' | 'recite' | 'vocab'
 export type Reciter = 'ar.alafasy' | 'ar.abdurrahmaansudais' | 'ar.saaborimuneer' | 'ar.hudhaify'
 export type RepeatMode = 'none' | 'single' | 'surah' | 'continuous' | 'ab-repeat'
 export type FilterType = 'all' | 'meccan' | 'medinan'

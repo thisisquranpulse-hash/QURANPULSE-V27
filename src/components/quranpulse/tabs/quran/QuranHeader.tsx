@@ -1,7 +1,6 @@
 'use client'
 
 import React from 'react'
-import { motion } from 'framer-motion'
 import {
   Search, BookOpen, Bookmark, Mic, X,
   Clock, Star, Trophy, Target, Grid3X3, Brain,
@@ -30,11 +29,12 @@ interface QuranHeaderProps {
 }
 
 const MODE_TABS: { key: ReadingMode; label: string; icon: React.ReactNode }[] = [
-  { key: 'surah', label: 'Surah', icon: <BookOpen className="h-3.5 w-3.5" /> },
-  { key: 'juz', label: 'Juz', icon: <Grid3X3 className="h-3.5 w-3.5" /> },
-  { key: 'bookmarks', label: 'Tanda', icon: <Bookmark className="h-3.5 w-3.5" /> },
-  { key: 'hafazan', label: 'Hafazan', icon: <Brain className="h-3.5 w-3.5" /> },
-  { key: 'recite', label: 'Baca', icon: <Mic className="h-3.5 w-3.5" /> },
+  { key: 'surah', label: 'Surah', icon: <BookOpen className="h-4 w-4" aria-hidden="true" /> },
+  { key: 'vocab', label: 'Fahami', icon: <Star className="h-4 w-4" aria-hidden="true" /> },
+  { key: 'juz', label: 'Juz', icon: <Grid3X3 className="h-4 w-4" aria-hidden="true" /> },
+  { key: 'bookmarks', label: 'Tanda', icon: <Bookmark className="h-4 w-4" aria-hidden="true" /> },
+  { key: 'hafazan', label: 'Hafazan', icon: <Brain className="h-4 w-4" aria-hidden="true" /> },
+  { key: 'recite', label: 'Baca', icon: <Mic className="h-4 w-4" aria-hidden="true" /> },
 ]
 
 export function QuranHeader({
@@ -56,52 +56,82 @@ export function QuranHeader({
   streak,
   showStatsBar,
 }: QuranHeaderProps) {
+  const goalPct = Math.min((dailyGoalProgress / dailyGoal) * 100, 100)
+  const khatamPct = Math.round((versesRead / totalQuranVerses) * 100)
+
   return (
     <>
       {/* Mode Tabs */}
-      <div className="flex gap-1 mb-3 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-        {MODE_TABS.map(tab => (
-          <button
-            key={tab.key}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all"
-            style={{
-              background: readingMode === tab.key ? 'rgba(74,74,166,0.2)' : 'rgba(42,42,106,0.3)',
-              color: readingMode === tab.key ? '#4a4aa6' : 'rgba(204,204,204,0.5)',
-              border: `1px solid ${readingMode === tab.key ? 'rgba(74,74,166,0.4)' : 'rgba(74,74,166,0.1)'}`,
-            }}
-            onClick={() => { setReadingMode(tab.key); setView('list') }}
-          >
-            {tab.icon} {tab.label}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Mod bacaan Al-Quran"
+        className="flex gap-1.5 mb-3 overflow-x-auto pb-1"
+        style={{ scrollbarWidth: 'none' }}
+      >
+        {MODE_TABS.map((tab) => {
+          const active = readingMode === tab.key
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className="flex min-h-[44px] items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors qp-touch"
+              style={{
+                background: active ? 'var(--qp-gold-solid)' : 'var(--qp-surface)',
+                color: active ? 'var(--qp-gold-ink)' : 'var(--qp-ink-secondary)',
+                border: `1px solid ${active ? 'var(--qp-gold-solid)' : 'var(--qp-border)'}`,
+              }}
+              onClick={() => {
+                setReadingMode(tab.key)
+                setView('list')
+              }}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
       </div>
 
       {/* Search Bar */}
       <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: 'rgba(204,204,204,0.3)' }} />
+        <Search
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+          style={{ color: 'var(--qp-ink-muted)' }}
+          aria-hidden="true"
+        />
         <input
-          type="text"
+          type="search"
+          aria-label="Cari ayat, surah atau terjemahan"
           placeholder="Cari ayat, surah, terjemahan..."
           value={searchQuery}
-          onChange={e => { setSearchQuery(e.target.value); if (e.target.value.length >= 2) setShowSearch(true) }}
-          onFocus={() => { if (searchQuery.length >= 2) setShowSearch(true) }}
-          className="w-full rounded-xl pl-9 pr-16 py-2.5 text-sm outline-none"
+          onChange={(e) => {
+            setSearchQuery(e.target.value)
+            if (e.target.value.length >= 2) setShowSearch(true)
+          }}
+          onFocus={() => {
+            if (searchQuery.length >= 2) setShowSearch(true)
+          }}
+          className="w-full min-h-[46px] rounded-xl pl-10 pr-24 py-2.5 text-sm outline-none"
           style={{
-            background: 'rgba(42, 42, 106, 0.5)',
-            border: '1px solid rgba(74,74,166,0.15)',
-            color: '#ffffff',
+            background: 'var(--qp-surface)',
+            border: '1px solid var(--qp-border)',
+            color: 'var(--qp-ink)',
           }}
         />
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
           <button
-            className="p-1.5 rounded-lg"
-            style={{ background: 'rgba(74,74,166,0.15)' }}
+            type="button"
+            aria-label="Cari ayat dengan suara"
+            className="qp-touch-target rounded-lg qp-touch"
+            style={{ background: 'var(--qp-accent-bg)', color: 'var(--qp-accent)' }}
             onClick={async () => {
               try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
                 const mediaRecorder = new MediaRecorder(stream)
                 const chunks: BlobPart[] = []
-                mediaRecorder.ondataavailable = e => chunks.push(e.data)
+                mediaRecorder.ondataavailable = (e) => chunks.push(e.data)
                 mediaRecorder.onstop = async () => {
                   const blob = new Blob(chunks, { type: 'audio/webm' })
                   const reader = new FileReader()
@@ -115,21 +145,34 @@ export function QuranHeader({
                       })
                       const data = await res.json()
                       if (data.success && data.text) setSearchQuery(data.text)
-                    } catch { /* ignore */ }
+                    } catch {
+                      /* ignore */
+                    }
                   }
                   reader.readAsDataURL(blob)
-                  stream.getTracks().forEach(t => t.stop())
+                  stream.getTracks().forEach((t) => t.stop())
                 }
                 mediaRecorder.start()
                 setTimeout(() => mediaRecorder.stop(), 5000)
-              } catch { /* mic not available */ }
+              } catch {
+                /* mic not available */
+              }
             }}
           >
-            <Mic className="h-3.5 w-3.5" style={{ color: '#4a4aa6' }} />
+            <Mic className="h-4 w-4" aria-hidden="true" />
           </button>
           {searchQuery && (
-            <button onClick={() => { setSearchQuery(''); setShowSearch(false) }}>
-              <X className="h-4 w-4" style={{ color: 'rgba(204,204,204,0.3)' }} />
+            <button
+              type="button"
+              aria-label="Kosongkan carian"
+              className="qp-touch-target rounded-lg"
+              style={{ color: 'var(--qp-ink-muted)' }}
+              onClick={() => {
+                setSearchQuery('')
+                setShowSearch(false)
+              }}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -137,94 +180,128 @@ export function QuranHeader({
 
       {/* Stats Bar */}
       {showStatsBar && (
-        <div className="space-y-2 mb-3">
-          {/* Daily Reading Goal */}
-          <div className="rounded-xl p-3" style={{ background: 'linear-gradient(135deg, rgba(74,74,166,0.15), rgba(212,175,55,0.08))', border: '1px solid rgba(74,74,166,0.2)' }}>
-            <div className="flex items-center justify-between mb-1.5">
+        <div className="space-y-2.5 mb-3">
+          <div className="qp-card rounded-2xl p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-1.5">
-                <Target className="h-3.5 w-3.5" style={{ color: '#d4af37' }} />
-                <span className="text-[11px] font-semibold" style={{ color: '#d4af37' }}>Sasaran Harian</span>
+                <Target className="h-4 w-4" style={{ color: 'var(--qp-gold)' }} aria-hidden="true" />
+                <span className="text-xs font-bold" style={{ color: 'var(--qp-ink)' }}>
+                  Sasaran Harian
+                </span>
               </div>
-              <div className="flex items-center gap-1">
-                {([5, 10, 20, 30] as const).map(g => (
-                  <button key={g} className="px-1.5 py-1.5 rounded text-[9px] font-medium transition-all"
+              <div className="flex items-center gap-1" role="group" aria-label="Pilih sasaran muka surat harian">
+                {([5, 10, 20, 30] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={dailyGoal === g}
+                    className="min-h-[36px] min-w-[36px] px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors"
                     style={{
-                      background: dailyGoal === g ? 'rgba(212,175,55,0.2)' : 'rgba(74,74,166,0.1)',
-                      color: dailyGoal === g ? '#d4af37' : 'rgba(204,204,204,0.4)',
-                      border: `1px solid ${dailyGoal === g ? 'rgba(212,175,55,0.3)' : 'transparent'}`
+                      background: dailyGoal === g ? 'var(--qp-gold-solid)' : 'var(--qp-surface-elevated)',
+                      color: dailyGoal === g ? 'var(--qp-gold-ink)' : 'var(--qp-ink-secondary)',
+                      border: `1px solid ${dailyGoal === g ? 'var(--qp-gold-solid)' : 'var(--qp-border)'}`,
                     }}
                     onClick={() => setDailyGoal(g)}
-                  >{g}</button>
+                  >
+                    {g}
+                  </button>
                 ))}
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(74,74,166,0.15)' }}>
-                  <motion.div className="h-full rounded-full" style={{ background: 'linear-gradient(90deg, #4a4aa6, #d4af37)' }}
-                    animate={{ width: `${Math.min((dailyGoalProgress / dailyGoal) * 100, 100)}%` }}
-                    transition={{ duration: 0.5, ease: 'easeOut' }}
-                  />
-                </div>
-                <div className="flex justify-between mt-1">
-                  <span className="text-[10px]" style={{ color: 'rgba(204,204,204,0.5)' }}>{dailyGoalProgress}/{dailyGoal} muka</span>
-                  <span className="text-[10px] font-medium" style={{ color: dailyGoalProgress >= dailyGoal ? '#4aff7a' : '#d4af37' }}>
-                    {dailyGoalProgress >= dailyGoal ? '✓ Tercapai!' : `${Math.round((dailyGoalProgress / dailyGoal) * 100)}%`}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats Row */}
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-xl p-2.5" style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.1)' }}>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Trophy className="h-3 w-3" style={{ color: '#d4af37' }} />
-                <span className="text-[10px] font-medium" style={{ color: '#d4af37' }}>Khatam</span>
-              </div>
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(74,74,166,0.15)' }}>
-                <div className="h-full rounded-full transition-all" style={{ width: `${Math.round((versesRead / totalQuranVerses) * 100)}%`, background: 'linear-gradient(90deg, #4a4aa6, #d4af37)' }} />
-              </div>
-              <div className="text-[10px] mt-0.5" style={{ color: 'rgba(204,204,204,0.4)' }}>{khatamJuzCount}/30 Juz · {Math.round((versesRead / totalQuranVerses) * 100)}%</div>
-            </div>
-            <div className="flex-1 rounded-xl p-2.5" style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.1)' }}>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Star className="h-3 w-3" style={{ color: '#6a6ab6' }} />
-                <span className="text-[10px] font-medium" style={{ color: '#6a6ab6' }}>Hari Ini</span>
-              </div>
-              <div className="text-sm font-bold" style={{ color: '#ffffff' }}>{pagesReadToday}</div>
-              <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>muka dibaca</div>
-            </div>
-            <div className="flex-1 rounded-xl p-2.5" style={{ background: 'rgba(42,42,106,0.4)', border: '1px solid rgba(74,74,166,0.1)' }}>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Clock className="h-3 w-3" style={{ color: '#4a4aa6' }} />
-                <span className="text-[10px] font-medium" style={{ color: '#4a4aa6' }}>Streak</span>
-              </div>
-              <div className="text-sm font-bold" style={{ color: '#ffffff' }}>{streak}🔥</div>
-              <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.4)' }}>hari berturut</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filter buttons */}
-      {showStatsBar && (
-        <div className="flex gap-2 mb-3">
-          {(['all', 'meccan', 'medinan'] as FilterType[]).map(f => (
-            <button
-              key={f}
-              className="px-3 py-1 rounded-lg text-xs"
-              style={{
-                background: filter === f ? 'rgba(74,74,166,0.2)' : 'rgba(42,42,106,0.3)',
-                color: filter === f ? '#4a4aa6' : 'rgba(204,204,204,0.4)',
-                border: `1px solid ${filter === f ? 'rgba(74,74,166,0.3)' : 'rgba(74,74,166,0.08)'}`,
-              }}
-              onClick={() => setFilter(f)}
+            <div
+              className="h-2 rounded-full overflow-hidden"
+              style={{ background: 'var(--qp-surface-elevated)' }}
             >
-              {f === 'all' ? 'Semua' : f === 'meccan' ? 'Makkiyah' : 'Madaniyyah'}
-            </button>
-          ))}
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{ width: `${goalPct}%`, background: 'var(--qp-gold-solid)' }}
+              />
+            </div>
+            <div className="flex justify-between mt-1.5 text-xs tabular-nums">
+              <span style={{ color: 'var(--qp-ink-muted)' }}>
+                {dailyGoalProgress}/{dailyGoal} muka
+              </span>
+              <span
+                className="font-semibold"
+                style={{ color: dailyGoalProgress >= dailyGoal ? 'var(--qp-emerald)' : 'var(--qp-gold)' }}
+              >
+                {dailyGoalProgress >= dailyGoal ? 'Tercapai!' : `${Math.round(goalPct)}%`}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div className="qp-card rounded-xl p-3">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Trophy className="h-3.5 w-3.5" style={{ color: 'var(--qp-gold)' }} aria-hidden="true" />
+                <span className="text-xs font-semibold" style={{ color: 'var(--qp-gold)' }}>
+                  Khatam
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--qp-surface-elevated)' }}>
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${khatamPct}%`, background: 'var(--qp-gold-solid)' }}
+                />
+              </div>
+              <div className="text-xs mt-1 tabular-nums" style={{ color: 'var(--qp-ink-muted)' }}>
+                {khatamJuzCount}/30 Juz · {khatamPct}%
+              </div>
+            </div>
+
+            <div className="qp-card rounded-xl p-3">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Star className="h-3.5 w-3.5" style={{ color: 'var(--qp-accent)' }} aria-hidden="true" />
+                <span className="text-xs font-semibold" style={{ color: 'var(--qp-accent)' }}>
+                  Hari Ini
+                </span>
+              </div>
+              <div className="text-base font-bold tabular-nums" style={{ color: 'var(--qp-ink)' }}>
+                {pagesReadToday}
+              </div>
+              <div className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>
+                muka dibaca
+              </div>
+            </div>
+
+            <div className="qp-card rounded-xl p-3">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Clock className="h-3.5 w-3.5" style={{ color: 'var(--qp-gold)' }} aria-hidden="true" />
+                <span className="text-xs font-semibold" style={{ color: 'var(--qp-gold)' }}>
+                  Streak
+                </span>
+              </div>
+              <div className="text-base font-bold tabular-nums" style={{ color: 'var(--qp-ink)' }}>
+                {streak} hari
+              </div>
+              <div className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>
+                berturut-turut
+              </div>
+            </div>
+          </div>
+
+          {/* Filter buttons */}
+          <div className="flex gap-2" role="group" aria-label="Tapis jenis surah">
+            {(['all', 'meccan', 'medinan'] as FilterType[]).map((f) => {
+              const active = filter === f
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={active}
+                  className="min-h-[40px] px-3.5 rounded-xl text-xs font-semibold transition-colors qp-touch"
+                  style={{
+                    background: active ? 'var(--qp-accent-bg)' : 'var(--qp-surface)',
+                    color: active ? 'var(--qp-accent)' : 'var(--qp-ink-secondary)',
+                    border: `1px solid ${active ? 'var(--qp-accent-border)' : 'var(--qp-border)'}`,
+                  }}
+                  onClick={() => setFilter(f)}
+                >
+                  {f === 'all' ? 'Semua' : f === 'meccan' ? 'Makkiyah' : 'Madaniyyah'}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
     </>

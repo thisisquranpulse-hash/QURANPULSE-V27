@@ -37,10 +37,17 @@ export async function GET(request: NextRequest) {
 
     const tafsir = await quranService.getTafsir(surah, ayah)
 
-    return NextResponse.json({
-      success: true,
-      data: tafsir,
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        data: tafsir,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000',
+        },
+      }
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to fetch tafsir'
     return NextResponse.json(

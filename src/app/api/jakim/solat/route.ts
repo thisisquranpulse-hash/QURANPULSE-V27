@@ -42,10 +42,17 @@ export async function GET(request: NextRequest) {
 
     const prayerTimes = await jakimService.getPrayerTimes(zone.toUpperCase(), date)
 
-    return NextResponse.json({
-      success: true,
-      data: prayerTimes,
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        data: prayerTimes,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400',
+        },
+      }
+    )
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to fetch prayer times'
     return NextResponse.json(

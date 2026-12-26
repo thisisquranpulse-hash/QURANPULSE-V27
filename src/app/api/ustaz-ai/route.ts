@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ai } from '@/lib/gemini'
 import { getRateLimitResponse } from '@/lib/api-auth'
+import { myhadithService } from '@/lib/myhadith-service'
 
 const PERSONA_PROMPTS: Record<string, string> = {
   ustaz: `Kamu adalah Ustaz Azhar, seorang ulama Islam dari Malaysia yang pakar dalam fiqh dan hukum Islam mengikut mazhab Syafie. Kamu menjawab soalan dengan penuh hikmah, merujuk kepada Al-Quran, Hadis, dan pendapat ulama. Gunakan bahasa Melayu yang sopan dan mudah difahami. Jika tidak pasti, cadangkan pengguna berunding dengan mufti atau ustaz tempatan. Sentiasa akhiri dengan nasihat yang bermanfaat. Jawab dalam bahasa Melayu. Sentiasa tambah disclaimer di hujung: "Jawapan AI adalah rujukan umum. Sila rujuk ulama atau JAKIM untuk pandangan sah."`,
@@ -43,12 +44,26 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const systemInstruction =
+    const baseInstruction =
       PERSONA_PROMPTS[persona || 'ustaz'] || PERSONA_PROMPTS.ustaz
 
     const useWebSearch =
       Boolean(enableWebSearch) || message.startsWith('[Web Search Enabled]')
     const cleanMessage = message.replace('[Web Search Enabled]', '').trim()
+
+    // Authoritative JAKIM myHadith grounding (fast, bounded <= 2.6s)
+    const myhadithRefs = await myhadithService.searchForGrounding(cleanMessage)
+    const myhadithContext =
+      myhadithRefs.length > 0
+        ? `\n\n[Rujukan Rasmi Portal myHadith JAKIM yang berkaitan — gunakan sebagai sandaran sahih jika relevan dan nyatakan sumber myHadith JAKIM]:\n${myhadithRefs
+            .map(
+              (r, i) =>
+                `${i + 1}. [${r.kind === 'manhal' ? 'Manhal JAKIM' : 'myHadith JAKIM'}] ${r.title}${r.collection ? ` (${r.collection}` : ''}${r.status ? `, Status: ${r.status}` : ''}${r.collection ? ')' : ''}: ${r.summary}`
+            )
+            .join('\n')}`
+        : ''
+
+    const systemInstruction = `${baseInstruction}${myhadithContext}`
 
     // Build stateless multi-turn input steps
     const recentHistory = Array.isArray(history) ? history.slice(-8) : []
@@ -98,8 +113,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Extract grounded web citations when web search was enabled
-    const sources: Array<{ url: string; title?: string }> = []
+    // Collect citations: JAKIM myHadith refs + Google Search citations (when enabled)
+    const sources: Array<{ url: string; title?: string }> = myhadithRefs.map((r) => ({
+      url: r.url,
+      title: `${r.kind === 'manhal' ? 'Manhal JAKIM' : 'myHadith JAKIM'}: ${r.title}`,
+    }))
+
     if (useWebSearch) {
       for (const step of interaction.steps ?? []) {
         if (step.type === 'model_output') {
@@ -122,7 +141,7 @@ export async function POST(req: NextRequest) {
           .slice(0, 3)
           .map((s, idx) => `${idx + 1}. ${s.title || s.url} (${s.url})`)
           .join('\n')
-        responseText += `\n\nRujukan Web:\n${refLines}`
+        responseText += `\n\nRujukan:\n${refLines}`
       }
     }
 
@@ -130,7 +149,8 @@ export async function POST(req: NextRequest) {
       success: true,
       response: responseText,
       persona: persona || 'ustaz',
-      searched: useWebSearch && sources.length > 0,
+      searched: (useWebSearch || myhadithRefs.length > 0) && sources.length > 0,
+      myhadithGrounded: myhadithRefs.length > 0,
       sources,
     })
   } catch (error) {

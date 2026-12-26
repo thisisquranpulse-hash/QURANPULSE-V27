@@ -8,12 +8,19 @@ export async function GET(request: Request) {
 
     const khutbahList = await jakimService.getKhutbah(date)
 
-    return NextResponse.json({
-      success: true,
-      data: khutbahList,
-      count: khutbahList.length,
-      source: 'JAKIM e-Khutbah',
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        data: khutbahList,
+        count: khutbahList.length,
+        source: 'JAKIM e-Khutbah',
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400',
+        },
+      }
+    )
   } catch {
     return NextResponse.json(
       {

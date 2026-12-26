@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { Bookmark } from 'lucide-react'
 import { type SurahInfo } from '@/lib/quran-data'
 
@@ -17,48 +16,87 @@ export function QuranSurahList({
   isSurahBookmarked,
   toggleSurahBookmark,
 }: QuranSurahListProps) {
+  if (filteredSurahs.length === 0) {
+    return (
+      <div className="text-center py-10">
+        <p className="text-sm" style={{ color: 'var(--qp-ink-muted)' }}>
+          Tiada surah ditemui
+        </p>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-1.5">
-      {filteredSurahs.map((surah, i) => (
-        <motion.div
-          key={surah.id}
-          className="flex items-center justify-between rounded-xl p-3 cursor-pointer transition-transform active:scale-[0.98]"
-          style={{ background: 'rgba(42, 42, 106, 0.4)', border: '1px solid rgba(74, 74, 166, 0.08)' }}
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: Math.min(i * 0.015, 0.4) }}
-          onClick={() => openSurah(surah.id)}
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg text-xs font-bold" style={{ background: 'rgba(74,74,166,0.15)', color: '#4a4aa6' }}>
-              {surah.id}
-            </div>
-            <div>
-              <div className="text-sm font-medium" style={{ color: '#ffffff' }}>{surah.nameMs}</div>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-xs" style={{ color: 'rgba(204,204,204,0.4)' }}>{surah.versesCount} ayat</span>
-                <span className="text-[10px] px-1.5 py-1.5 rounded" style={{
-                  background: surah.revelationType === 'Meccan' ? 'rgba(212,175,55,0.15)' : 'rgba(106,106,182,0.15)',
-                  color: surah.revelationType === 'Meccan' ? '#d4af37' : '#6a6ab6',
-                }}>
-                  {surah.revelationType === 'Meccan' ? 'Makkiyah' : 'Madaniyyah'}
-                </span>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+      {filteredSurahs.map((surah) => {
+        const bookmarked = isSurahBookmarked(surah.id)
+        return (
+          <div
+            key={surah.id}
+            className="qp-list-item-virtual qp-card flex items-center justify-between gap-2 rounded-2xl p-2 pl-3 transition-colors"
+          >
+            <button
+              type="button"
+              onClick={() => openSurah(surah.id)}
+              className="flex flex-1 min-w-0 min-h-[52px] items-center justify-between gap-3 text-left rounded-xl px-1 py-1 qp-touch"
+              aria-label={`Buka Surah ${surah.id} ${surah.nameMs}, ${surah.versesCount} ayat`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold tabular-nums"
+                  style={{ background: 'var(--qp-accent-bg)', color: 'var(--qp-accent)' }}
+                >
+                  {surah.id}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold truncate" style={{ color: 'var(--qp-ink)' }}>
+                    {surah.nameMs}
+                  </div>
+                  <div
+                    className="flex items-center gap-1.5 mt-0.5 text-xs tabular-nums"
+                    style={{ color: 'var(--qp-ink-muted)' }}
+                  >
+                    <span>{surah.versesCount} ayat</span>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className="font-medium"
+                      style={{
+                        color: surah.revelationType === 'Meccan' ? 'var(--qp-gold)' : 'var(--qp-accent)',
+                      }}
+                    >
+                      {surah.revelationType === 'Meccan' ? 'Makkiyah' : 'Madaniyyah'}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-arabic" style={{ color: 'rgba(204,204,204,0.6)' }}>{surah.name}</span>
-            <button className="p-1 rounded" onClick={(e) => { e.stopPropagation(); toggleSurahBookmark(surah.id) }}>
-              <Bookmark className="h-4 w-4" style={{ color: isSurahBookmarked(surah.id) ? '#d4af37' : 'rgba(204,204,204,0.2)' }} fill={isSurahBookmarked(surah.id) ? '#d4af37' : 'none'} />
+              <span
+                className="text-lg font-arabic shrink-0"
+                style={{ color: 'var(--qp-ink-secondary)' }}
+                lang="ar"
+              >
+                {surah.name}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={bookmarked}
+              aria-label={bookmarked ? `Buang tanda Surah ${surah.nameMs}` : `Tanda Surah ${surah.nameMs}`}
+              className="qp-touch-target shrink-0 rounded-xl qp-touch"
+              style={{
+                color: bookmarked ? 'var(--qp-gold)' : 'var(--qp-ink-muted)',
+              }}
+              onClick={() => toggleSurahBookmark(surah.id)}
+            >
+              <Bookmark
+                className="h-4 w-4"
+                fill={bookmarked ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
             </button>
           </div>
-        </motion.div>
-      ))}
-      {filteredSurahs.length === 0 && (
-        <div className="text-center py-8">
-          <p className="text-sm" style={{ color: 'rgba(204,204,204,0.4)' }}>Tiada surah ditemui</p>
-        </div>
-      )}
+        )
+      })}
     </div>
   )
 }

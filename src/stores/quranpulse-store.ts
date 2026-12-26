@@ -41,6 +41,43 @@ export interface TasbihSession {
 
 type TasbihVibrationPattern = 'short' | 'medium' | 'long'
 
+export type AppTheme = 'dark' | 'sepia' | 'light'
+export type IbadahSubTab = 'prayer' | 'tracker' | 'amalan' | 'qibla' | 'tasbih' | 'kalendar' | 'hadith' | 'khutbah'
+export type PrayerKey = 'subuh' | 'zohor' | 'asar' | 'maghrib' | 'isyak'
+
+export interface TadabburEntry {
+  id: string
+  date: string
+  verseRef?: string
+  prompt?: string
+  note: string
+}
+
+export interface ChildProfile {
+  id: string
+  name: string
+  age: number
+  iqraBook: number
+  completedPages: string[]
+}
+
+export interface CachedPrayerData {
+  zone: string
+  date: string
+  data: {
+    fajr: string
+    syuruk: string
+    dhuhr: string
+    asr: string
+    maghrib: string
+    isha: string
+    imsak?: string
+    zone?: string
+    date?: string
+    hijri?: string
+  }
+}
+
 interface QuranPulseState {
   // Navigation
   activeTab: TabId
@@ -147,6 +184,50 @@ interface QuranPulseState {
   clearRecentSearches: () => void
   audioSleepTimer: number // minutes, 0 = off
   setAudioSleepTimer: (minutes: number) => void
+
+  // App Theme & Direct Navigation
+  appTheme: AppTheme
+  setAppTheme: (theme: AppTheme) => void
+  ibadahView: IbadahSubTab
+  setIbadahView: (view: IbadahSubTab) => void
+  quranInitialMode: 'surah' | 'juz' | 'bookmarks' | 'hafazan' | 'recite' | 'vocab' | null
+  setQuranInitialMode: (mode: 'surah' | 'juz' | 'bookmarks' | 'hafazan' | 'recite' | 'vocab' | null) => void
+  ustazDraftPrompt: string | null
+  setUstazDraftPrompt: (prompt: string | null) => void
+  askUstazAboutVerse: (prompt: string) => void
+
+  // Khatam Planner
+  khatamTargetDays: number
+  setKhatamTargetDays: (days: number) => void
+
+  // Prayer Tracker + Mod Haid + Puasa Qada (Pillars-inspired)
+  prayerLogs: Record<string, Partial<Record<PrayerKey, boolean>>>
+  togglePrayerLog: (dateKey: string, prayer: PrayerKey) => void
+  menstruationPause: boolean
+  setMenstruationPause: (paused: boolean) => void
+  qadaFastingOwed: number
+  qadaFastingDone: number
+  setQadaFasting: (owed: number, done: number) => void
+
+  // Fahami Solat Vocabulary Mastery (Think Quran-inspired)
+  masteredVocabIds: string[]
+  markVocabMastered: (id: string) => void
+
+  // Jurnal Tadabbur & Refleksi (QalbyApp-inspired)
+  tadabburJournal: TadabburEntry[]
+  addJournalEntry: (entry: Omit<TadabburEntry, 'id'>) => void
+  deleteJournalEntry: (id: string) => void
+
+  // Mod Keluarga / Profil Anak (Syumul Studio-inspired)
+  childProfiles: ChildProfile[]
+  activeChildId: string | null
+  addChildProfile: (name: string, age: number) => void
+  setActiveChildId: (id: string | null) => void
+  markChildIqraPage: (childId: string, pageKey: string, book: number) => void
+
+  // Daily Client Cache for JAKIM Solat
+  cachedPrayerTimes: CachedPrayerData | null
+  setCachedPrayerTimes: (cache: CachedPrayerData | null) => void
 }
 
 // Spaced repetition intervals in milliseconds
@@ -434,6 +515,106 @@ export const useQuranPulseStore = create<QuranPulseState>()(
       clearRecentSearches: () => set({ recentSearches: [] }),
       audioSleepTimer: 0,
       setAudioSleepTimer: (minutes) => set({ audioSleepTimer: minutes }),
+
+      // App Theme & Direct Navigation
+      appTheme: 'dark',
+      setAppTheme: (theme) => set({ appTheme: theme }),
+      ibadahView: 'prayer',
+      setIbadahView: (view) => set({ ibadahView: view }),
+      quranInitialMode: null,
+      setQuranInitialMode: (mode) => set({ quranInitialMode: mode }),
+      ustazDraftPrompt: null,
+      setUstazDraftPrompt: (prompt) => set({ ustazDraftPrompt: prompt }),
+      askUstazAboutVerse: (prompt) => set({ ustazDraftPrompt: prompt, activeTab: 'ustaz-ai' }),
+
+      // Khatam Planner
+      khatamTargetDays: 30,
+      setKhatamTargetDays: (days) => set({ khatamTargetDays: Math.max(1, days) }),
+
+      // Prayer Tracker + Mod Haid + Puasa Qada
+      prayerLogs: {},
+      togglePrayerLog: (dateKey, prayer) =>
+        set((state) => {
+          const dayLog = state.prayerLogs[dateKey] || {}
+          const nextVal = !dayLog[prayer]
+          return {
+            prayerLogs: {
+              ...state.prayerLogs,
+              [dateKey]: { ...dayLog, [prayer]: nextVal },
+            },
+          }
+        }),
+      menstruationPause: false,
+      setMenstruationPause: (paused) => set({ menstruationPause: paused }),
+      qadaFastingOwed: 0,
+      qadaFastingDone: 0,
+      setQadaFasting: (owed, done) =>
+        set({
+          qadaFastingOwed: Math.max(0, owed),
+          qadaFastingDone: Math.max(0, Math.min(owed, done)),
+        }),
+
+      // Fahami Solat Vocab Mastery
+      masteredVocabIds: [],
+      markVocabMastered: (id) =>
+        set((state) =>
+          state.masteredVocabIds.includes(id)
+            ? state
+            : { masteredVocabIds: [...state.masteredVocabIds, id] }
+        ),
+
+      // Jurnal Tadabbur & Refleksi
+      tadabburJournal: [],
+      addJournalEntry: (entry) =>
+        set((state) => ({
+          tadabburJournal: [
+            { ...entry, id: `j-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` },
+            ...state.tadabburJournal,
+          ],
+        })),
+      deleteJournalEntry: (id) =>
+        set((state) => ({
+          tadabburJournal: state.tadabburJournal.filter((e) => e.id !== id),
+        })),
+
+      // Mod Keluarga / Profil Anak
+      childProfiles: [],
+      activeChildId: null,
+      addChildProfile: (name, age) =>
+        set((state) => {
+          const cleanName = name.trim()
+          if (!cleanName) return state
+          const newChild: ChildProfile = {
+            id: `child-${Date.now()}`,
+            name: cleanName,
+            age: Math.max(3, Math.min(18, age)),
+            iqraBook: 1,
+            completedPages: [],
+          }
+          return {
+            childProfiles: [...state.childProfiles, newChild],
+            activeChildId: newChild.id,
+          }
+        }),
+      setActiveChildId: (id) => set({ activeChildId: id }),
+      markChildIqraPage: (childId, pageKey, book) =>
+        set((state) => ({
+          childProfiles: state.childProfiles.map((c) => {
+            if (c.id !== childId) return c
+            const nextPages = c.completedPages.includes(pageKey)
+              ? c.completedPages
+              : [...c.completedPages, pageKey]
+            return {
+              ...c,
+              iqraBook: Math.max(c.iqraBook, book),
+              completedPages: nextPages,
+            }
+          }),
+        })),
+
+      // Daily Client Cache for JAKIM Solat
+      cachedPrayerTimes: null,
+      setCachedPrayerTimes: (cache) => set({ cachedPrayerTimes: cache }),
     }),
     {
       name: 'quranpulse-storage',
@@ -489,6 +670,17 @@ export const useQuranPulseStore = create<QuranPulseState>()(
         arabicFontSize: state.arabicFontSize,
         recentSearches: state.recentSearches,
         audioSleepTimer: state.audioSleepTimer,
+        appTheme: state.appTheme,
+        khatamTargetDays: state.khatamTargetDays,
+        prayerLogs: state.prayerLogs,
+        menstruationPause: state.menstruationPause,
+        qadaFastingOwed: state.qadaFastingOwed,
+        qadaFastingDone: state.qadaFastingDone,
+        masteredVocabIds: state.masteredVocabIds,
+        tadabburJournal: state.tadabburJournal,
+        childProfiles: state.childProfiles,
+        activeChildId: state.activeChildId,
+        cachedPrayerTimes: state.cachedPrayerTimes,
       }),
     }
   )

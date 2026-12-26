@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useQuranPulseStore } from '@/stores/quranpulse-store'
 import { DHIKR_CATEGORIES } from './types'
 
@@ -13,7 +14,25 @@ export function useTasbih() {
     tasbihVibrationPattern, setTasbihVibrationPattern,
     tasbihSessions, addTasbihSession,
     addXp
-  } = useQuranPulseStore()
+  } = useQuranPulseStore(
+    useShallow((s) => ({
+      tasbihCount: s.tasbihCount,
+      tasbihTarget: s.tasbihTarget,
+      tasbihTotal: s.tasbihTotal,
+      incrementTasbih: s.incrementTasbih,
+      resetTasbih: s.resetTasbih,
+      setTasbihTarget: s.setTasbihTarget,
+      tasbihVibration: s.tasbihVibration,
+      setTasbihVibration: s.setTasbihVibration,
+      tasbihSound: s.tasbihSound,
+      setTasbihSound: s.setTasbihSound,
+      tasbihVibrationPattern: s.tasbihVibrationPattern,
+      setTasbihVibrationPattern: s.setTasbihVibrationPattern,
+      tasbihSessions: s.tasbihSessions,
+      addTasbihSession: s.addTasbihSession,
+      addXp: s.addXp,
+    }))
+  )
 
   const [selectedDhikr, setSelectedDhikr] = useState(0)
   const [activeCategory, setActiveCategory] = useState('general')

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { AppShell } from '@/components/quranpulse/AppShell'
 import { SplashScreen } from '@/components/quranpulse/SplashScreen'
 
@@ -8,11 +9,14 @@ const SPLASH_SEEN_KEY = 'qp_splash_seen'
 
 export default function Home() {
   const [showSplash, setShowSplash] = useState(false)
-  const [appReady, setAppReady] = useState(true)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const autostart = params.get('autostart') === '1'
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
     let alreadySeen = false
     try {
       alreadySeen = window.sessionStorage.getItem(SPLASH_SEEN_KEY) === '1'
@@ -20,7 +24,7 @@ export default function Home() {
       alreadySeen = true
     }
 
-    if (autostart || alreadySeen) {
+    if (autostart || alreadySeen || prefersReduced) {
       return
     }
 
@@ -34,8 +38,7 @@ export default function Home() {
     }, 0)
     const hideTimer = setTimeout(() => {
       setShowSplash(false)
-      setAppReady(true)
-    }, 1600)
+    }, 900)
 
     return () => {
       clearTimeout(showTimer)
@@ -44,9 +47,11 @@ export default function Home() {
   }, [])
 
   return (
-    <div className="qp-shell qp-geometric-bg" style={{ background: '#1a1a4a', minHeight: '100dvh' }}>
-      <SplashScreen isVisible={showSplash} />
-      {appReady && <AppShell />}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="qp-shell qp-geometric-bg min-h-[100dvh]">
+        <SplashScreen isVisible={showSplash} />
+        <AppShell />
+      </div>
+    </MotionConfig>
   )
 }

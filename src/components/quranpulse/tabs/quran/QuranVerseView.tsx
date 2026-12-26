@@ -1,14 +1,17 @@
 'use client'
 
+import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   BookOpen, Bookmark, ChevronLeft, ChevronRight, Share2,
-  Eye, EyeOff, Loader2, AlertCircle,
+  Eye, EyeOff, Loader2, AlertCircle, Check,
   MessageCircle, Sparkles, Shield, Calendar, Target, Star,
   Play, Pause, SkipForward, Volume2, Repeat,
   Radio, Headphones,
 } from 'lucide-react'
 import { SURAH_LIST, type SurahInfo } from '@/lib/quran-data'
+import { lookupQuranWord } from '@/lib/quran-vocab'
 import { useQuranPulseStore } from '@/stores/quranpulse-store'
 import {
   SAJDA_AYAHS, TAJWID_COLORS, TRANSLIT_MAP, RECITERS,
@@ -110,18 +113,67 @@ export function QuranVerseView({
   openSurah,
   getJuzProgress,
 }: QuranVerseViewProps) {
-  const store = useQuranPulseStore()
+  const store = useQuranPulseStore(
+    useShallow((s) => ({
+      isSurahBookmarked: s.isSurahBookmarked,
+      toggleSurahBookmark: s.toggleSurahBookmark,
+      isVerseBookmarked: s.isVerseBookmarked,
+      toggleVerseBookmark: s.toggleVerseBookmark,
+      bookmarkedVerses: s.bookmarkedVerses,
+      bookmarkedSurahs: s.bookmarkedSurahs,
+      askUstazAboutVerse: s.askUstazAboutVerse,
+      addXp: s.addXp,
+    }))
+  )
   const sajdaData = SAJDA_AYAHS[selectedSurah]
+  const [hideVerses, setHideVerses] = useState(false)
+  const [revealedVerses, setRevealedVerses] = useState<Set<number>>(new Set())
+  const [copiedVerse, setCopiedVerse] = useState<number | null>(null)
 
-  // Word-by-Word Analysis
+  const toggleRevealVerse = (verseNum: number) => {
+    setRevealedVerses((prev) => {
+      const next = new Set(prev)
+      if (next.has(verseNum)) next.delete(verseNum)
+      else next.add(verseNum)
+      return next
+    })
+  }
+
+  const handleShareVerse = async (verse: VerseData) => {
+    const shareText = `${verse.arabic}\n\n"${verse.translation}"\n— Surah ${surahInfo?.nameMs || selectedSurah}:${verse.verseNumber} (QuranPulse)`
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: `Surah ${surahInfo?.nameMs || selectedSurah}:${verse.verseNumber}`, text: shareText })
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText)
+      }
+      setCopiedVerse(verse.verseNumber)
+      setTimeout(() => setCopiedVerse((prev) => (prev === verse.verseNumber ? null : prev)), 2000)
+    } catch {
+      // User cancelled share sheet
+    }
+  }
+
+  // Word-by-Word Analysis powered by real Quranic vocabulary dictionary
   const getWordAnalysis = (word: string, _verseNum: number, wordIndex: number): WordAnalysis => {
-    const transliteration = TRANSLIT_MAP[word] || `kalimah_${wordIndex + 1}`
+    const vocabMatch = lookupQuranWord(word)
+    const stripped = word.replace(/[\u064B-\u065F\u0670]/g, '')
+    if (vocabMatch) {
+      return {
+        word,
+        transliteration: vocabMatch.transliteration,
+        translation: vocabMatch.meaningMs,
+        root: stripped,
+        grammar: vocabMatch.category === 'al-fatihah' ? 'Al-Fatihah' : vocabMatch.category === 'surah-lazim' ? 'Surah Lazim' : 'Kekerapan Tinggi',
+      }
+    }
+    const transliteration = TRANSLIT_MAP[word] || TRANSLIT_MAP[stripped] || stripped
     return {
       word,
       transliteration,
-      translation: `Perkataan ${wordIndex + 1}`,
-      root: word.replace(/[\u064B-\u065F\u0670]/g, ''),
-      grammar: wordIndex === 0 ? 'Permulaan' : 'Lain-lain',
+      translation: 'Rujuk terjemahan ayat penuh di bawah',
+      root: stripped,
+      grammar: wordIndex === 0 ? 'Kalimah Pertama' : 'Kalimah Ayat',
     }
   }
 
@@ -129,44 +181,96 @@ export function QuranVerseView({
     <>
       {/* Reader Header */}
       <div className="flex items-center justify-between mb-2">
-        <button className="flex items-center gap-1 text-sm" style={{ color: '#4a4aa6' }} onClick={goBack}>
-          <ChevronLeft className="h-5 w-5" /> Kembali
+        <button
+          type="button"
+          className="flex min-h-[44px] items-center gap-1 text-sm font-semibold px-2 -ml-2 rounded-xl"
+          style={{ color: 'var(--qp-accent)' }}
+          onClick={goBack}
+        >
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" /> Kembali
         </button>
         <div className="text-center">
-          <div className="text-xs" style={{ color: 'rgba(204,204,204,0.5)' }}>Surah {selectedSurah}</div>
-          <div className="text-sm font-semibold" style={{ color: '#ffffff' }}>{surahInfo?.nameMs}</div>
+          <div className="text-xs" style={{ color: 'var(--qp-ink-muted)' }}>Surah {selectedSurah}</div>
+          <div className="text-sm font-semibold" style={{ color: 'var(--qp-ink)' }}>{surahInfo?.nameMs}</div>
         </div>
         <div className="flex gap-1">
-          <button className="p-2 rounded-lg" style={{ background: 'rgba(74,74,166,0.15)' }} onClick={() => setShowWordByWord(!showWordByWord)}>
-            <Sparkles className="h-4 w-4" style={{ color: showWordByWord ? '#d4af37' : '#4a4aa6' }} />
+          <button
+            type="button"
+            aria-label="Tukar mod perkataan demi perkataan"
+            aria-pressed={showWordByWord}
+            className="qp-touch-target rounded-xl"
+            style={{ background: 'var(--qp-accent-bg)' }}
+            onClick={() => setShowWordByWord(!showWordByWord)}
+          >
+            <Sparkles className="h-4 w-4" style={{ color: showWordByWord ? 'var(--qp-gold)' : 'var(--qp-accent)' }} aria-hidden="true" />
           </button>
-          <button className="p-2 rounded-lg" style={{ background: 'rgba(74,74,166,0.15)' }} onClick={() => setShowTajwid(!showTajwid)}>
-            <BookOpen className="h-4 w-4" style={{ color: showTajwid ? '#d4af37' : '#4a4aa6' }} />
+          <button
+            type="button"
+            aria-label="Tunjuk warna tajwid"
+            aria-pressed={showTajwid}
+            className="qp-touch-target rounded-xl"
+            style={{ background: 'var(--qp-accent-bg)' }}
+            onClick={() => setShowTajwid(!showTajwid)}
+          >
+            <BookOpen className="h-4 w-4" style={{ color: showTajwid ? 'var(--qp-gold)' : 'var(--qp-accent)' }} aria-hidden="true" />
           </button>
-          <button className="p-2 rounded-lg" style={{ background: 'rgba(74,74,166,0.15)' }} onClick={() => setShowTranslation(!showTranslation)}>
-            {showTranslation ? <EyeOff className="h-4 w-4" style={{ color: '#4a4aa6' }} /> : <Eye className="h-4 w-4" style={{ color: '#4a4aa6' }} />}
+          <button
+            type="button"
+            aria-label={showTranslation ? 'Sembunyikan terjemahan' : 'Tunjukkan terjemahan'}
+            aria-pressed={showTranslation}
+            className="qp-touch-target rounded-xl"
+            style={{ background: 'var(--qp-accent-bg)' }}
+            onClick={() => setShowTranslation(!showTranslation)}
+          >
+            {showTranslation ? <EyeOff className="h-4 w-4" style={{ color: 'var(--qp-accent)' }} aria-hidden="true" /> : <Eye className="h-4 w-4" style={{ color: 'var(--qp-accent)' }} aria-hidden="true" />}
           </button>
-          <button className="p-2 rounded-lg" style={{ background: 'rgba(74,74,166,0.15)' }} onClick={() => store.toggleSurahBookmark(selectedSurah)}>
-            <Bookmark className="h-4 w-4" style={{ color: store.isSurahBookmarked(selectedSurah) ? '#d4af37' : '#4a4aa6' }} fill={store.isSurahBookmarked(selectedSurah) ? '#d4af37' : 'none'} />
+          <button
+            type="button"
+            aria-label={store.isSurahBookmarked(selectedSurah) ? 'Buang tanda surah ini' : 'Tanda surah ini'}
+            aria-pressed={store.isSurahBookmarked(selectedSurah)}
+            className="qp-touch-target rounded-xl"
+            style={{ background: 'var(--qp-accent-bg)' }}
+            onClick={() => store.toggleSurahBookmark(selectedSurah)}
+          >
+            <Bookmark className="h-4 w-4" style={{ color: store.isSurahBookmarked(selectedSurah) ? 'var(--qp-gold)' : 'var(--qp-accent)' }} fill={store.isSurahBookmarked(selectedSurah) ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Voice Follow + JAKIM Badge Row */}
-      <div className="flex items-center justify-between mb-3">
-        <motion.button
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
-          style={{
-            background: isVoiceFollowing ? 'rgba(212,175,55,0.2)' : 'rgba(74,74,166,0.15)',
-            border: `1px solid ${isVoiceFollowing ? 'rgba(212,175,55,0.4)' : 'rgba(74,74,166,0.2)'}`,
-            color: isVoiceFollowing ? '#d4af37' : '#6a6ab6',
-          }}
-          onClick={isVoiceFollowing ? stopVoiceFollowing : startVoiceFollowing}
-          whileTap={{ scale: 0.95 }}
-        >
-          {isVoiceFollowing ? <Radio className="h-3.5 w-3.5 animate-pulse" /> : <Headphones className="h-3.5 w-3.5" />}
-          {isVoiceFollowing ? 'Mendengar...' : 'Ikut Suara'}
-        </motion.button>
+      {/* Voice Follow + Mod Sembunyi Ayat + JAKIM Badge Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-1.5">
+          <motion.button
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium"
+            style={{
+              background: isVoiceFollowing ? 'rgba(212,175,55,0.2)' : 'rgba(74,74,166,0.15)',
+              border: `1px solid ${isVoiceFollowing ? 'rgba(212,175,55,0.4)' : 'rgba(74,74,166,0.2)'}`,
+              color: isVoiceFollowing ? '#d4af37' : '#a5a5ef',
+            }}
+            onClick={isVoiceFollowing ? stopVoiceFollowing : startVoiceFollowing}
+            whileTap={{ scale: 0.95 }}
+          >
+            {isVoiceFollowing ? <Radio className="h-3.5 w-3.5 animate-pulse" /> : <Headphones className="h-3.5 w-3.5" />}
+            {isVoiceFollowing ? 'Mendengar...' : 'Ikut Suara'}
+          </motion.button>
+          <motion.button
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium"
+            style={{
+              background: hideVerses ? 'rgba(212,175,55,0.2)' : 'rgba(74,74,166,0.15)',
+              border: `1px solid ${hideVerses ? 'rgba(212,175,55,0.4)' : 'rgba(74,74,166,0.2)'}`,
+              color: hideVerses ? '#d4af37' : '#a5a5ef',
+            }}
+            onClick={() => {
+              setHideVerses((prev) => !prev)
+              setRevealedVerses(new Set())
+            }}
+            whileTap={{ scale: 0.95 }}
+            title="Sembunyikan ayat untuk latihan hafazan — ketik ayat untuk mengintai"
+          >
+            {hideVerses ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            {hideVerses ? 'Tunjuk Ayat' : 'Sembunyi Ayat'}
+          </motion.button>
+        </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 px-2 py-1 rounded-md" style={{ background: 'rgba(74,166,74,0.1)', border: '1px solid rgba(74,166,74,0.2)' }}>
             <Shield className="h-3 w-3" style={{ color: '#4aff7a' }} />
@@ -180,6 +284,14 @@ export function QuranVerseView({
           )}
         </div>
       </div>
+
+      {hideVerses && (
+        <div className="flex items-center justify-between gap-2 mb-3 px-3 py-2 rounded-xl" style={{ background: 'rgba(212,175,55,0.1)', border: '1px solid rgba(212,175,55,0.25)' }}>
+          <span className="text-[11px]" style={{ color: '#d4af37' }}>
+            Mod Hafazan aktif — ketik mana-mana ayat kabur untuk mengintai seketika.
+          </span>
+        </div>
+      )}
 
       {/* Word-by-word indicator */}
       {showWordByWord && (
@@ -265,18 +377,14 @@ export function QuranVerseView({
             const isBookmarked = store.isVerseBookmarked(selectedSurah, verse.verseNumber)
 
             return (
-              <motion.div
+              <div
                 key={verse.verseNumber}
                 ref={el => { ayahRefs.current[verse.verseNumber] = el }}
-                className="rounded-xl p-4 transition-all"
+                className="qp-verse-item-virtual rounded-2xl p-4 transition-colors"
                 style={{
-                  background: isPlayingAyah ? 'rgba(74,74,166,0.2)' : 'rgba(42, 42, 106, 0.3)',
-                  border: `1px solid ${isPlayingAyah ? 'rgba(74,74,166,0.4)' : 'rgba(74,74,166,0.08)'}`,
-                  boxShadow: isPlayingAyah ? '0 0 15px rgba(74,74,166,0.15)' : 'none',
+                  background: isPlayingAyah ? 'var(--qp-accent-bg)' : 'var(--qp-surface)',
+                  border: `1px solid ${isPlayingAyah ? 'var(--qp-accent-border)' : 'var(--qp-border)'}`,
                 }}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(verse.verseNumber * 0.02, 0.5) }}
               >
                 <div className="flex items-start gap-3">
                   {/* Verse number badge */}
@@ -295,52 +403,70 @@ export function QuranVerseView({
                   </div>
 
                   <div className="flex-1">
-                    {/* Arabic text - Word-by-Word or normal */}
-                    {showWordByWord ? (
-                      <p className="text-right text-xl leading-[2.5] font-arabic" style={{ color: '#ffffff', direction: 'rtl' }}>
-                        {verse.arabic.split(/\s+/).filter(Boolean).map((word, wi) => (
-                          <button
-                            key={wi}
-                            className="inline-block hover:bg-opacity-20 rounded px-0.5 transition-colors"
-                            style={{
-                              background: selectedWord?.verseNum === verse.verseNumber && selectedWord?.wordIndex === wi
-                              ? 'rgba(212,175,55,0.2)'
-                              : 'transparent',
-                              borderBottom: selectedWord?.verseNum === verse.verseNumber && selectedWord?.wordIndex === wi
-                              ? '2px solid #d4af37'
-                              : '2px solid transparent',
-                            }}
-                            onClick={() => setSelectedWord({ word, verseNum: verse.verseNumber, wordIndex: wi })}
-                          >
-                            {word}
-                          </button>
-                        ))}
-                      </p>
-                    ) : (
-                      <p className="text-right text-xl leading-[2.2] font-arabic" style={{ color: '#ffffff', direction: 'rtl' }}>
-                        {isPlayingAyah && currentWordIndex !== null
-                          ? verse.arabic.split(/\s+/).filter(Boolean).map((word, wi) => (
-                            <motion.span
+                    {/* Arabic text - Word-by-Word or normal (supports Mod Sembunyi Ayat) */}
+                    {(() => {
+                      const isBlurred = hideVerses && !revealedVerses.has(verse.verseNumber)
+                      return showWordByWord ? (
+                        <p
+                          className={`text-right text-xl leading-[2.5] font-arabic transition-all ${isBlurred ? 'blur-md select-none cursor-pointer' : ''}`}
+                          style={{ color: '#ffffff', direction: 'rtl' }}
+                          onClick={isBlurred ? () => toggleRevealVerse(verse.verseNumber) : undefined}
+                        >
+                          {verse.arabic.split(/\s+/).filter(Boolean).map((word, wi) => (
+                            <button
                               key={wi}
-                              className="inline-block"
+                              className="inline-block hover:bg-opacity-20 rounded px-0.5 transition-colors"
                               style={{
-                                color: wi === currentWordIndex ? '#d4af37' : '#ffffff',
-                                fontWeight: wi === currentWordIndex ? 700 : 400,
+                                background: selectedWord?.verseNum === verse.verseNumber && selectedWord?.wordIndex === wi
+                                  ? 'rgba(212,175,55,0.2)'
+                                  : 'transparent',
+                                borderBottom: selectedWord?.verseNum === verse.verseNumber && selectedWord?.wordIndex === wi
+                                  ? '2px solid #d4af37'
+                                  : '2px solid transparent',
                               }}
-                              animate={wi === currentWordIndex ? { scale: [1, 1.08, 1] } : {}}
-                              transition={{ type: 'tween', duration: 0.3 }}
+                              onClick={() => {
+                                if (isBlurred) {
+                                  toggleRevealVerse(verse.verseNumber)
+                                  return
+                                }
+                                setSelectedWord({ word, verseNum: verse.verseNumber, wordIndex: wi })
+                              }}
                             >
-                              {word}{' '}
-                            </motion.span>
-                          ))
-                          : verse.arabic
-                        }
-                      </p>
-                    )}
+                              {word}
+                            </button>
+                          ))}
+                        </p>
+                      ) : (
+                        <p
+                          className={`text-right text-xl leading-[2.2] font-arabic transition-all ${hideVerses ? 'cursor-pointer' : ''} ${isBlurred ? 'blur-md select-none' : ''}`}
+                          style={{ color: '#ffffff', direction: 'rtl' }}
+                          onClick={hideVerses ? () => toggleRevealVerse(verse.verseNumber) : undefined}
+                          title={hideVerses ? (isBlurred ? 'Ketik untuk intai ayat' : 'Ketik untuk sembunyi semula') : undefined}
+                        >
+                          {isPlayingAyah && currentWordIndex !== null
+                            ? verse.arabic.split(/\s+/).filter(Boolean).map((word, wi) => (
+                              <motion.span
+                                key={wi}
+                                className="inline-block"
+                                style={{
+                                  color: wi === currentWordIndex ? '#d4af37' : '#ffffff',
+                                  fontWeight: wi === currentWordIndex ? 700 : 400,
+                                }}
+                                animate={wi === currentWordIndex ? { scale: [1, 1.08, 1] } : {}}
+                                transition={{ type: 'tween', duration: 0.3 }}
+                              >
+                                {word}{' '}
+                              </motion.span>
+                            ))
+                            : verse.arabic
+                          }
+                        </p>
+                      )
+                    })()}
 
                     {/* Malay translation */}
                     {showTranslation && (
-                      <p className="mt-2 text-sm leading-relaxed" style={{ color: 'rgba(204,204,204,0.6)' }}>
+                      <p className="mt-2 text-sm leading-relaxed" style={{ color: 'rgba(204,204,204,0.65)' }}>
                         {verse.translation}
                       </p>
                     )}
@@ -356,26 +482,50 @@ export function QuranVerseView({
 
                 {/* Action buttons */}
                 <div className="flex justify-between items-center mt-2">
-                  <div className="flex gap-1">
-                    <button className="p-1.5 rounded-lg text-xs flex items-center gap-1" style={{ background: 'rgba(74,74,166,0.1)' }} onClick={() => togglePlay(verse.verseNumber)}>
-                      {isPlayingAyah && isAudioLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: '#4a4aa6' }} /> : isPlayingAyah ? <Pause className="h-3.5 w-3.5" style={{ color: '#4a4aa6' }} /> : <Play className="h-3.5 w-3.5" style={{ color: '#4a4aa6' }} />}
-                      <span className="text-[10px]" style={{ color: '#4a4aa6' }}>{isPlayingAyah && isAudioLoading ? 'Memuat...' : 'Dengar'}</span>
+                  <div className="flex gap-1.5">
+                    <button className="p-1.5 rounded-lg text-xs flex items-center gap-1" style={{ background: 'rgba(74,74,166,0.12)' }} onClick={() => togglePlay(verse.verseNumber)}>
+                      {isPlayingAyah && isAudioLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: '#a5a5ef' }} /> : isPlayingAyah ? <Pause className="h-3.5 w-3.5" style={{ color: '#a5a5ef' }} /> : <Play className="h-3.5 w-3.5" style={{ color: '#a5a5ef' }} />}
+                      <span className="text-[10px]" style={{ color: '#a5a5ef' }}>{isPlayingAyah && isAudioLoading ? 'Memuat...' : 'Dengar'}</span>
                     </button>
-                    <button className="p-1.5 rounded-lg text-xs" style={{ background: 'rgba(212,175,55,0.1)' }}>
-                      <MessageCircle className="h-3.5 w-3.5" style={{ color: '#d4af37' }} />
+                    <button
+                      className="p-1.5 rounded-lg text-xs flex items-center gap-1"
+                      style={{ background: 'rgba(212,175,55,0.12)', color: '#d4af37' }}
+                      onClick={() =>
+                        store.askUstazAboutVerse(
+                          `Terangkan tafsir ringkas dan pengajaran utama bagi Surah ${surahInfo?.nameMs || selectedSurah} ayat ${verse.verseNumber}: "${verse.translation}"`
+                        )
+                      }
+                      title="Tanya Ustaz AI tentang ayat ini"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span className="text-[10px] hidden sm:inline">Tanya AI</span>
                     </button>
-                    <button className="p-1.5 rounded-lg" style={{ background: isBookmarked ? 'rgba(212,175,55,0.15)' : 'rgba(74,74,166,0.1)' }} onClick={() => store.toggleVerseBookmark(selectedSurah, verse.verseNumber)}>
-                      <Bookmark className="h-3.5 w-3.5" style={{ color: isBookmarked ? '#d4af37' : '#4a4aa6' }} fill={isBookmarked ? '#d4af37' : 'none'} />
+                    <button
+                      className="p-1.5 rounded-lg"
+                      style={{ background: isBookmarked ? 'rgba(212,175,55,0.15)' : 'rgba(74,74,166,0.12)' }}
+                      onClick={() => store.toggleVerseBookmark(selectedSurah, verse.verseNumber)}
+                      title="Simpan penanda buku"
+                    >
+                      <Bookmark className="h-3.5 w-3.5" style={{ color: isBookmarked ? '#d4af37' : '#a5a5ef' }} fill={isBookmarked ? '#d4af37' : 'none'} />
                     </button>
-                    <button className="p-1.5 rounded-lg" style={{ background: 'rgba(74,74,166,0.1)' }}>
-                      <Share2 className="h-3.5 w-3.5" style={{ color: '#4a4aa6' }} />
+                    <button
+                      className="p-1.5 rounded-lg flex items-center gap-1"
+                      style={{ background: copiedVerse === verse.verseNumber ? 'rgba(34,197,94,0.15)' : 'rgba(74,74,166,0.12)' }}
+                      onClick={() => void handleShareVerse(verse)}
+                      title="Kongsi atau salin ayat"
+                    >
+                      {copiedVerse === verse.verseNumber ? (
+                        <Check className="h-3.5 w-3.5" style={{ color: '#4ade80' }} />
+                      ) : (
+                        <Share2 className="h-3.5 w-3.5" style={{ color: '#a5a5ef' }} />
+                      )}
                     </button>
                   </div>
-                  <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.3)' }}>
+                  <div className="text-[10px]" style={{ color: 'rgba(204,204,204,0.35)' }}>
                     Juz {surahInfo?.juz[0] || '?'}
                   </div>
                 </div>
-              </motion.div>
+              </div>
             )
           })}
         </div>
